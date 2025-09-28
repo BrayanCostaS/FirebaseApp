@@ -1,177 +1,120 @@
-import 'package:flutter/material.dart'; 
+import 'package:flutter/material.dart';
 
-import 'package:firebase_core/firebase_core.dart'; 
+import 'package:firebase_core/firebase_core.dart';
 
-import 'package:firebase_auth/firebase_auth.dart'; 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'firebase_options.dart';
 
-import 'firebase_options.dart'; 
+import 'login.dart';
 
-import 'login.dart'; 
+import 'welcome.dart';
 
-import 'welcome.dart'; 
+import 'notes.dart';
+import 'notifications.dart';
 
-import 'notes.dart'; 
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
- 
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await Notifications.init();
+  await Permission.notification.request();
+  runApp(const MyApp());
+}
 
-Future<void> main() async { 
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
- WidgetsFlutterBinding.ensureInitialized(); 
+  // This widget is the root of your application.
 
- await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform); 
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Firebase App',
 
- runApp(const MyApp()); 
+      theme: ThemeData(primarySwatch: Colors.indigo),
 
-} 
+      home: const AuthGate(),
+    );
+  }
+}
 
- 
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
 
-class MyApp extends StatelessWidget { 
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
 
- const MyApp({super.key}); 
+      builder: (_, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
 
- // This widget is the root of your application. 
+        final user = snap.data;
 
- @override 
+        return user == null ? const LoginPage() : const HomePage();
+      },
+    );
+  }
+}
 
- Widget build(BuildContext context) { 
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
 
-   return MaterialApp( 
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
 
-     title: 'Firebase App', 
+    return Scaffold(
+      appBar: AppBar(title: const Text("Home")),
 
-     theme: ThemeData(primarySwatch: Colors.indigo), 
+      drawer: Drawer(
+        child: ListView(
+          padding: EdgeInsets.zero,
 
-     home: const AuthGate(), 
+          children: [
+            UserAccountsDrawerHeader(
+              accountName: Text(user?.displayName ?? "Usuário"),
 
-   ); 
+              accountEmail: Text(user?.email ?? ""),
 
- } 
+              currentAccountPicture: const CircleAvatar(
+                child: Icon(Icons.person),
+              ),
+            ),
 
-} 
+            ListTile(
+              leading: const Icon(Icons.note),
 
- 
+              title: const Text('Anotações'),
 
-class AuthGate extends StatelessWidget { 
+              onTap: () async {
+                Navigator.push(
+                  context,
 
- const AuthGate({super.key}); 
-
- @override 
-
- Widget build(BuildContext context) { 
-
-   return StreamBuilder<User?>( 
-
-     stream: FirebaseAuth.instance.authStateChanges(), 
-
-     builder: (_, snap) { 
-
-       if (snap.connectionState == ConnectionState.waiting) { 
-
-         return const Scaffold( 
-
-           body: Center(child: CircularProgressIndicator()), 
-
-         ); 
-
-       } 
-
-       final user = snap.data; 
-
-       return user == null ? const LoginPage() : const HomePage(); 
-
-     }, 
-
-   ); 
-
- } 
-
-} 
-
- 
-
-class HomePage extends StatelessWidget { 
-
- const HomePage({super.key}); 
-
- 
-
- @override 
-
- Widget build(BuildContext context) { 
-
-   final user = FirebaseAuth.instance.currentUser; 
-
-   return Scaffold( 
-
-     appBar: AppBar(title: const Text("Home")), 
-
-     drawer: Drawer( 
-
-       child: ListView( 
-
-         padding: EdgeInsets.zero, 
-
-         children: [ 
-
-           UserAccountsDrawerHeader( 
-
-             accountName: Text(user?.displayName ?? "Usuário"), 
-
-             accountEmail: Text(user?.email ?? ""), 
-
-             currentAccountPicture: const CircleAvatar( 
-
-               child: Icon(Icons.person), 
-
-             ), 
-
-           ), 
-
-           ListTile( 
-
-             leading: const Icon(Icons.note), 
-
-             title: const Text('Anotações'), 
-
-             onTap: () async { 
-
-               Navigator.push( 
-
-                 context, 
-
-                 MaterialPageRoute(builder: (_) => const NotesPage()), 
-
-               ); 
-
-             }, 
-
-           ), 
-
-           ListTile( 
-
-             leading: const Icon(Icons.logout), 
-
-             title: const Text('Sair'), 
-
-             onTap: () async { 
-
-               await FirebaseAuth.instance.signOut(); 
-
-             }, 
-
-           ), 
-
-         ], 
-
-       ), 
-
-     ), 
-
-     body: const Center(child: WelcomeMessage()), 
-
-   ); 
-
- } 
-
-} 
+                  MaterialPageRoute(builder: (_) => const NotesPage()),
+                );
+              },
+            ),
+
+            ListTile(
+              leading: const Icon(Icons.logout),
+
+              title: const Text('Sair'),
+
+              onTap: () async {
+                await FirebaseAuth.instance.signOut();
+              },
+            ),
+          ],
+        ),
+      ),
+
+      body: const Center(child: WelcomeMessage()),
+    );
+  }
+}
